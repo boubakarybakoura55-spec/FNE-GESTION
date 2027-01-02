@@ -1,0 +1,44 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Decompresser le projet
+        run: |
+          ZIP=$(find . -name 'FNE-Connect.zip' -not -path './.git/*' | head -n 1)
+          if [ -z "$ZIP" ]; then echo "::error::FNE-Connect.zip absent du depot"; exit 1; fi
+          rm -rf FNE-Gestion
+          unzip -o "$ZIP"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Construire et verifier l'APK
+        working-directory: FNE-Gestion
+        run: |
+          gradle --no-daemon assembleDebug
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          ls -lh $APK
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)/apksigner" verify --verbose --min-sdk-version 21 $APK
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FNE-Connect-APK
+          path: FNE-Gestion/app/build/outputs/apk/debug/app-debug.apk
